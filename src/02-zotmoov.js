@@ -35,6 +35,7 @@ var ZotMoov = class {
         {
             let file_ext = Zotero.File.getExtension(file_path).toLowerCase();
             if (file_ext) file_ext = '.' + file_ext;
+
             let renamed = await Zotero.ZotMoov.Zotlib.getRenamedFileBaseNameIfAllowedType(item.parentItem, file_path, item);
             if (renamed)
             {
@@ -240,7 +241,9 @@ var ZotMoov = class {
                 if (!options.allowed_file_ext.includes(file_ext)) continue;
             }
 
-            let copy_path = await this._getCopyPath(item, dst_path,
+            try
+            {
+                let copy_path = await this._getCopyPath(item, dst_path,
                 {
                     into_subfolder: options.into_subfolder,
                     subdir_str: options.subdir_str,
@@ -253,7 +256,11 @@ var ZotMoov = class {
                     wc_truncate_authors: options.wc_truncate_authors,
                     wc_etal: options.wc_etal,
                     wc_delimitter: options.wc_delimitter,
-            });
+                });
+            } catch (e) {
+                Zotero.logError(e);
+                continue;
+            }
             
             if (!copy_path) continue;
 
@@ -404,19 +411,25 @@ var ZotMoov = class {
                 if (!options.allowed_file_ext.includes(file_ext)) continue;
             }
 
-            let copy_path = await this._getCopyPath(item, dst_path, {
-                    into_subfolder: options.into_subfolder,
-                    subdir_str: options.subdir_str,
-                    preferred_collection: options.preferred_collection,
-                    undefined_str: options.undefined_str,
-                    custom_wc: options.custom_wc,
-                    rename_file: options.rename_file,
-                    strip_diacritics: options.strip_diacritics,
-                    wc_max_authors: options.wc_max_authors,
-                    wc_truncate_authors: options.wc_truncate_authors,
-                    wc_etal: options.wc_etal,
-                    wc_delimitter: options.wc_delimitter,
-            });
+            try
+            {
+                let copy_path = await this._getCopyPath(item, dst_path, {
+                        into_subfolder: options.into_subfolder,
+                        subdir_str: options.subdir_str,
+                        preferred_collection: options.preferred_collection,
+                        undefined_str: options.undefined_str,
+                        custom_wc: options.custom_wc,
+                        rename_file: options.rename_file,
+                        strip_diacritics: options.strip_diacritics,
+                        wc_max_authors: options.wc_max_authors,
+                        wc_truncate_authors: options.wc_truncate_authors,
+                        wc_etal: options.wc_etal,
+                        wc_delimitter: options.wc_delimitter,
+                });
+            } catch (e) {
+                Zotero.logError(e);
+                continue;
+            }
             
             if (!copy_path) continue;
 
