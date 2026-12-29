@@ -31,9 +31,9 @@ var ZotMoovCMUParser = class {
 
                 const dir = this.enable_customdir ? this.directory : Zotero.Prefs.get('extensions.zotmoov.dst_dir', true);
 
-                let items = [];
+                let new_items = [];
                 let failed = [];
-                [items, failed] = await Zotero.ZotMoov.move(items, dir, prefs);
+                [new_items, failed] = await Zotero.ZotMoov.move(items, dir, prefs);
 
                 if (failed.length)
                 {
@@ -41,7 +41,7 @@ var ZotMoovCMUParser = class {
                     await Zotero.ZotMoov.showErrorMessage(filenames);
                 }
 
-                return items;
+                return new_items;
             }
         },
 
@@ -75,9 +75,9 @@ var ZotMoovCMUParser = class {
 
                 const dir = this.enable_customdir ? this.directory : Zotero.Prefs.get('extensions.zotmoov.dst_dir', true);
 
-                let items = [];
+                let new_items = [];
                 let failed = [];
-                [items, failed] =  await Zotero.ZotMoov.copy(items, dir, prefs);
+                [new_items, failed] =  await Zotero.ZotMoov.copy(items, dir, prefs);
 
                 if (failed.length)
                 {
@@ -85,7 +85,7 @@ var ZotMoovCMUParser = class {
                     await Zotero.ZotMoov.showErrorMessage(filenames);
                 }
 
-                return items;
+                return new_items;
             }
         },
 
