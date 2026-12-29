@@ -175,13 +175,21 @@ var ZotMoovMenuHelper = class
 
         let pref = this._zotmoov.getBasePrefs();
         pref.rename_file = false;
+        pref.return_failed = true;
 
+        let failed = [];
         if(should_move)
         {
-            await this._zotmoov.move([att], dst_path, pref);
+            [, failed] = await this._zotmoov.move([att], dst_path, pref);
         } else
         {
-            await this._zotmoov.copy([att], dst_path, pref);
+            [, failed] = await this._zotmoov.copy([att], dst_path, pref);
+        }
+
+        if (failed.length)
+        {
+            const filenames = failed.map((item) => item.getFilename());
+            await this._zotmoov.showErrorMessage(filenames);
         }
     }
 }

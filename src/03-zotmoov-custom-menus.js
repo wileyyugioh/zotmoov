@@ -27,10 +27,21 @@ var ZotMoovCMUParser = class {
             {
                 let prefs = Zotero.ZotMoov.getBasePrefs();
                 prefs.into_subfolder = this.enable_subdir;
+                prefs.return_failed = true;
 
                 const dir = this.enable_customdir ? this.directory : Zotero.Prefs.get('extensions.zotmoov.dst_dir', true);
 
-                return await Zotero.ZotMoov.move(items, dir, prefs);
+                let items = [];
+                let failed = [];
+                [items, failed] = await Zotero.ZotMoov.move(items, dir, prefs);
+
+                if (failed.length)
+                {
+                    const filenames = failed.map((item) => item.getFilename());
+                    await Zotero.ZotMoov.showErrorMessage(filenames);
+                }
+
+                return items;
             }
         },
 
@@ -60,10 +71,21 @@ var ZotMoovCMUParser = class {
             {
                 let prefs = Zotero.ZotMoov.getBasePrefs();
                 prefs.into_subfolder = this.enable_subdir;
+                prefs.return_failed = true;
 
                 const dir = this.enable_customdir ? this.directory : Zotero.Prefs.get('extensions.zotmoov.dst_dir', true);
 
-                return await Zotero.ZotMoov.copy(items, dir, prefs);
+                let items = [];
+                let failed = [];
+                [items, failed] =  await Zotero.ZotMoov.copy(items, dir, prefs);
+
+                if (failed.length)
+                {
+                    const filenames = failed.map((item) => item.getFilename());
+                    await Zotero.ZotMoov.showErrorMessage(filenames);
+                }
+
+                return items;
             }
         },
 
