@@ -207,6 +207,7 @@ var ZotMoov = class {
             wc_truncate_authors: 1,
             wc_etal: false,
             wc_delimitter: '\ ',
+            return_failed: false,
         };
 
         let options = {...default_options, ...arg_options};
@@ -219,6 +220,7 @@ var ZotMoov = class {
 
         if (dst_path == '') return;
 
+        const failed_items = new Set();
         let promises = [];
         for (let item of items)
         {
@@ -241,9 +243,10 @@ var ZotMoov = class {
                 if (!options.allowed_file_ext.includes(file_ext)) continue;
             }
 
+            let copy_path = '';
             try
             {
-                let copy_path = await this._getCopyPath(item, dst_path,
+                copy_path = await this._getCopyPath(item, dst_path,
                 {
                     into_subfolder: options.into_subfolder,
                     subdir_str: options.subdir_str,
@@ -258,6 +261,7 @@ var ZotMoov = class {
                     wc_delimitter: options.wc_delimitter,
                 });
             } catch (e) {
+                failed_items.add(item);
                 Zotero.logError(e);
                 continue;
             }
@@ -301,6 +305,7 @@ var ZotMoov = class {
 
             if (options.add_zotmoov_tag) clone.addTag(options.tag_str);
 
+            failed_items.add(item);
             promises.push(async () => {
                 try
                 {
@@ -330,6 +335,7 @@ var ZotMoov = class {
 
                         await item.erase();
                         await IOUtils.remove(file_path); // Include this in case moving another linked file
+                        failed_items.delete(item);
                     });
 
                     return clone;
@@ -362,6 +368,11 @@ var ZotMoov = class {
 
         await Promise.allSettled(workers);
 
+        if (options.return_failed)
+        {
+            return [results, [...failed_items]];
+        }
+
         return results;
     }
 
@@ -383,6 +394,7 @@ var ZotMoov = class {
             wc_truncate_authors: 1,
             wc_etal: false,
             wc_delimitter: '\ ',
+            return_failed: false,
         };
 
         let options = {...default_options, ...arg_options};
@@ -395,6 +407,7 @@ var ZotMoov = class {
 
         if (dst_path == '') return;
 
+        const failed_items = new Set();
         let promises = [];
         for (let item of items)
         {
@@ -411,9 +424,10 @@ var ZotMoov = class {
                 if (!options.allowed_file_ext.includes(file_ext)) continue;
             }
 
+            let copy_path = '';
             try
             {
-                let copy_path = await this._getCopyPath(item, dst_path, {
+                copy_path = await this._getCopyPath(item, dst_path, {
                         into_subfolder: options.into_subfolder,
                         subdir_str: options.subdir_str,
                         preferred_collection: options.preferred_collection,
@@ -427,6 +441,7 @@ var ZotMoov = class {
                         wc_delimitter: options.wc_delimitter,
                 });
             } catch (e) {
+                failed_items.add(item);
                 Zotero.logError(e);
                 continue;
             }
@@ -479,10 +494,12 @@ var ZotMoov = class {
                 continue;
             }
 
+            failed_items.add(item);
             promises.push(async () => {
                 try
                 {
                     await IOUtils.copy(file_path, final_path);
+                    failed_items.delete(item);
 
                     return item
                 }
@@ -512,6 +529,11 @@ var ZotMoov = class {
         });
 
         await Promise.allSettled(workers);
+
+        if (options.return_failed)
+        {
+            return [results, [...failed_items]];
+        }
 
         return results;
     }
@@ -546,12 +568,21 @@ var ZotMoov = class {
         let dst_path = Zotero.Prefs.get('extensions.zotmoov.dst_dir', true);
 
         let pref = this.getBasePrefs();
+        pref.return_failed = true;
+
+        let failed = [];
         if (Zotero.Prefs.get('extensions.zotmoov.file_behavior', true) == 'move')
         {
-            await this.move(atts, dst_path, pref);
+            [, failed] = await this.move(atts, dst_path, pref);
         } else
         {
-            await this.copy(atts, dst_path, pref);
+            [, failed] = await this.copy(atts, dst_path, pref);
+        }
+
+        if (failed.length)
+        {
+            const filenames = failed.map((item) => item.getFilename());
+            await this.showErrorMessage(filenames);
         }
     }
 
@@ -560,17 +591,21 @@ var ZotMoov = class {
         const default_options = {
             add_zotmoov_tag: true,
             tag_str: 'zotmoov',
-            max_io: 1
+            max_io: 1,
+            return_failed: false,
         };
 
         let options = {...default_options, ...arg_options};
 
         let atts = Array.from(items).filter((a) => { return a.isLinkedFileAttachment(); });
+        const failed_items = new Set(atts);
 
         let promises = atts.map((item) => {
             return async () => {
                 let orig_key = item.key;
                 let stored = await Zotero.Attachments.convertLinkedFileToStoredFile(item, { move: true });
+
+                if (!stored) throw new Error ('Failed to convert linked file \'' + item.attachmentFilename + '\' to stored file');
 
                 // Update links in notes
                 let parent = stored.parentItem;
@@ -587,6 +622,8 @@ var ZotMoov = class {
                 if (!options.add_zotmoov_tag) return stored;
 
                 if (stored.removeTag(options.tag_str)) await stored.saveTx();
+
+                failed_items.delete(item)
 
                 return stored;
             }
@@ -612,6 +649,11 @@ var ZotMoov = class {
 
         await Promise.allSettled(workers);
 
+        if (options.return_failed)
+        {
+            return [results, [...failed_items]];
+        }
+
         return results;
     }
 
@@ -621,7 +663,16 @@ var ZotMoov = class {
         if (!atts.size) return;
 
         let pref = this.getBasePrefs();
-        this.moveFrom(atts, pref);
+        pref.return_failed = true;
+
+        let failed = [];
+        [, failed] = await this.moveFrom(atts, pref);
+
+        if (failed.length)
+        {
+            const filenames = failed.map((item) => item.getFilename());
+            await this.showErrorMessage(filenames);
+        }
     }
 
     async moveSelectedItemsCustomDir()
@@ -643,13 +694,55 @@ var ZotMoov = class {
 
         let pref = this.getBasePrefs();
         pref.into_subfolder = false;
+        pref.return_failed = true;
+
+        let failed = [];
         if(Zotero.Prefs.get('extensions.zotmoov.file_behavior', true) == 'move')
         {
-            await this.move(atts, fp.file, pref);
+            [, failed] = await this.move(atts, fp.file, pref);
         } else
         {
-            await this.copy(atts, fp.file, pref);
+            [, failed] = await this.copy(atts, fp.file, pref);
         }
+
+        if (failed.length)
+        {
+            const filenames = failed.map((item) => item.getFilename());
+            await this.showErrorMessage(filenames);
+        }
+    }
+
+    async showErrorMessage(fail_names, arg_options = {})
+    {
+        const default_options = {
+            l10n_name: 'zotmoov.ftl',
+            max_fail_names: 5,
+            timeout: 10000,
+        };
+
+        let options = {...default_options, ...arg_options};
+
+        const l10n = new Localization([options.l10n_name]);
+        const [title] = await l10n.formatValues([
+            { id: 'zotmoov-popup-fail-title', args: { 'failnum': fail_names.length } }
+        ]);
+
+        const progressWin = new Zotero.ProgressWindow({ closeOnClick: true });
+        progressWin.changeHeadline(title);
+
+        for (const name of fail_names.slice(0, options.max_fail_names))
+        {
+            progressWin.addDescription(name);
+        }
+
+        if (fail_names.length > options.max_fail_names)
+        {
+            progressWin.addDescription('...');
+        }
+
+
+        progressWin.show();
+        progressWin.startCloseTimer(options.timeout);
     }
 
     getBasePrefs()
