@@ -648,6 +648,9 @@ var ZotMoov = class {
         let preferred_collection = (() => {
             let pane = Zotero.getActiveZoteroPane();
 
+            // On macOS, Zotero can receive imports with no library window open.
+            if (!pane) return null;
+
             if (pane.getSelectedCollections)
             {
                 return (pane.getSelectedCollections().length ? pane.getSelectedCollections()[0].id : null);
